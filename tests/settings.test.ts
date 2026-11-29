@@ -105,3 +105,15 @@ describe('settings file', () => {
     expect(resolveRefs({ a: ['@file:f1', '@file:f2', 'plain'] }, m)).toEqual({ a: ['k1', null, 'plain'] });
   });
 });
+
+describe('settings import guards', () => {
+  it('replaces cut-off steps ≤ 0 with the defaults (they would loop forever)', () => {
+    const store = createStore();
+    const sf = settingsFromState(store.getState(), '1.0.0', '2026-11-14T12:00:00Z');
+    store.importSettings(parseSettings({ ...sf, sections: { ...sf.sections, cutoff: { step: 0, hStep: -1, scanH: -3 } } }));
+    const c = store.getState().cutoff;
+    expect(c.step).toBe(0.05);
+    expect(c.hStep).toBe(0.5);
+    expect(c.scanH).toBe(-3);
+  });
+});

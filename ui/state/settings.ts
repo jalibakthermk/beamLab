@@ -62,10 +62,14 @@ export function settingsSections(f: SettingsFile): Partial<AppState> {
   const s = f.sections;
   const tabs = ['info', 'evaluate', 'road', 'manipulate', 'cutoff'];
   const report = mergeKnown<ReportOptions>(DEFAULT_REPORT_OPTIONS, s['report']);
+  const cutoff = mergeKnown<CutoffSettings>(DEFAULT_CUTOFF, s['cutoff']);
+  // A step ≤ 0 would make the cut-off scan loop forever (the UI rejects it too)
+  if (!(cutoff.step > 0)) cutoff.step = DEFAULT_CUTOFF.step;
+  if (!(cutoff.hStep > 0)) cutoff.hStep = DEFAULT_CUTOFF.hStep;
   return {
     view: { ...mergeKnown(DEFAULT_VIEW, s['view']), customLevels: numbers(s['view'], 'customLevels'), marker: null },
     evaluate: { ...mergeKnown(DEFAULT_EVALUATE, s['evaluate']), selected: null },
-    cutoff: mergeKnown<CutoffSettings>(DEFAULT_CUTOFF, s['cutoff']),
+    cutoff,
     report,
     ...(typeof s['panelTab'] === 'string' && tabs.includes(s['panelTab']) ? { panelTab: s['panelTab'] as AppState['panelTab'] } : {}),
   };

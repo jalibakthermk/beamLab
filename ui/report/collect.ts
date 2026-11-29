@@ -4,7 +4,7 @@ import { buildReport, type Report, type ReportDataset, type ReportInput } from '
 import { APP_VERSION } from '../../core/model/version';
 import { currentEvaluation, MODE_LABEL, regulations } from '../evaluate';
 import { analyse, cutoffSubjects } from '../cutoff';
-import { prepare, runState } from '../road-run';
+import { inputKey, prepare, runState } from '../road-run';
 import { requirementEntry } from '../road';
 
 /**
@@ -50,7 +50,7 @@ export function reportInput(state: AppState, generated: string): ReportInput {
   const prep = prepare(state, req?.req ?? null);
   const run = runState();
   let road: ReportInput['road'] = null;
-  if (prep.input && !run.running && run.result && run.input) {
+  if (prep.input && !run.running && run.result && run.input && inputKey(prep.input) === run.key) {
     road = { input: run.input, result: run.result, layout: prep.layout, requirementsVerified: req ? req.req.verified : null };
     state.road.lamps.forEach((l, i) => use(state.entries.find((e) => e.key === l.entryKey), `road lamp ${i + 1}`));
   }
