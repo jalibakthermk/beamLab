@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { hSection, vSection } from '../core/analysis/section';
-import { autoLevels, decadeTicks, displayScaleFor, divergingRange, levelsForKind, logFloor, niceStep, parseLevels, ratioLogRange, valueRange } from '../core/analysis/levels';
-import { displayGrid, strideIndices, toDisplay } from '../core/analysis/display';
+import { autoLevels, autoScale, decadeTicks, displayScaleFor, divergingRange, levelsForKind, logFloor, niceStep, parseLevels, ratioLogRange, valueRange } from '../core/analysis/levels';
+import { displayGrid, litExtent, strideIndices, toDisplay } from '../core/analysis/display';
 import { createDataset, type PhotometricDataset } from '../core/model/dataset';
 import { parseIes } from '../core/io/ies';
 import { GAUSS, gaussCd } from './fixtures/generate';
@@ -169,5 +169,22 @@ describe('display rules per dataset kind (core/analysis/levels)', () => {
     expect(divergingRange(valueRange([-200, 50]))).toEqual({ zmin: -200, zmax: 200 });
     expect(ratioLogRange(valueRange([0.5, 4]))).toEqual({ zmin: -Math.log10(4), zmax: Math.log10(4) });
     expect(ratioLogRange(valueRange([1e-5, 1]))).toEqual({ zmin: -2, zmax: 2 });
+  });
+});
+
+describe('framing and scale on open', () => {
+  const steps = (lo: number, hi: number) => Array.from({ length: hi - lo + 1 }, (_, i) => lo + i);
+  it('litExtent frames the lit area (≥ 1 % of peak) with padding, inside coverage', () => {
+    // Full ±90 / ±40 file with light only in H −10…10, V −4…2
+    const d = ds(steps(-90, 90), steps(-40, 40), (h, v) => (Math.abs(h) <= 10 && v >= -4 && v <= 2 ? 1000 : 1));
+    expect(litExtent(d)).toEqual({ hMin: -14, hMax: 14, vMin: -6.6, vMax: 4.6 });
+    // Light reaching the edge is clipped to the coverage
+    expect(litExtent(ds([-5, 0, 5], [-5, 0, 5], () => 10))).toEqual({ hMin: -5, hMax: 5, vMin: -5, vMax: 5 });
+    expect(litExtent(ds([0, 1], [0, 1], () => 0))).toBeNull();
+  });
+  it('autoScale picks log for two decades or more, else linear', () => {
+    expect(autoScale(valueRange([1, 36584]))).toBe('log');
+    expect(autoScale(valueRange([100, 5000]))).toBe('linear');
+    expect(autoScale(valueRange([0, 0]))).toBe('linear');
   });
 });

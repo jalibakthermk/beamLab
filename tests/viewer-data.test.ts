@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createStore } from '../ui/state/store';
+import { settingsFromState } from '../ui/state/settings';
 import { displayGrid } from '../core/analysis/display';
 import { GAUSS, UNIFORM_LIMITED, UNIFORM_SPHERE_CD } from './fixtures/generate';
 import { fixture, fixtureNames } from './load-fixture';
@@ -87,5 +88,28 @@ describe('datasets reaching the viewer', () => {
       expect(d.v[0]).toBeLessThan(d.v.at(-1)!);
       expect(d.h[0]).toBeLessThan(d.h.at(-1)!);
     }
+  });
+});
+
+describe('intensity scale chosen when a file opens', () => {
+  const open = (store: ReturnType<typeof createStore>, name: string) => store.addFiles([{ name, text: fixture(name) }]);
+
+  it('the first file shown picks log for a lamp-like range; a second file keeps the user choice', () => {
+    const store = createStore();
+    open(store, 'gaussian-spot-typeA.ies');
+    expect(store.getState().view.scale).toBe('log');
+    store.setView({ scale: 'linear' });
+    open(store, 'asymmetric-typeA.ies'); // not shown: the first file stays selected
+    expect(store.getState().view.scale).toBe('linear');
+  });
+
+  it('a settings import in progress keeps its saved scale when its files are opened', () => {
+    const saved = createStore();
+    open(saved, 'gaussian-spot-typeA.ies');
+    saved.setView({ scale: 'linear' });
+    const store = createStore();
+    store.importSettings(settingsFromState(saved.getState(), '1.0.0', 'now'));
+    open(store, 'gaussian-spot-typeA.ies');
+    expect(store.getState().view.scale).toBe('linear');
   });
 });

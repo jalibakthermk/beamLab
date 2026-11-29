@@ -137,3 +137,8 @@ export function ratioLogRange(r: ValueRange): { zmin: number; zmax: number } {
   const m = Math.min(2, Math.max(hi, lo)) || 1;
   return { zmin: -m, zmax: m };
 }
+
+/** Scale chosen when a file opens: log when the data spans two decades or more (typical for lamps), else linear. */
+export function autoScale(r: ValueRange): IntensityScale {
+  return r.max > 0 && r.minPositive > 0 && r.max / r.minPositive >= 100 ? 'log' : 'linear';
+}

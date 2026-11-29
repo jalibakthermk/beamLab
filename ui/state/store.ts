@@ -1,7 +1,7 @@
 import { messageText, toUserMessage } from '../../core/messages';
 import { parseIes, type IesWarning } from '../../core/io/ies';
 import { summarize, type DatasetSummary } from '../../core/analysis/summary';
-import type { IntensityScale } from '../../core/analysis/levels';
+import { autoScale, valueRange, type IntensityScale } from '../../core/analysis/levels';
 import type { PhotometricDataset } from '../../core/model/dataset';
 import type { RotationReport } from '../../core/geometry/rotate';
 import { DEFAULT_REPORT_OPTIONS, type ReportOptions } from '../../core/report/build';
@@ -248,10 +248,15 @@ export function createStore(): Store {
         return load(key, f.name, f.text, false, f.sha256 ?? null);
       });
       const firstGood = added.find((e) => e.dataset !== null);
+      const selectedKey = state.selectedKey ?? firstGood?.key ?? null;
+      // A newly opened file that becomes the shown one picks its own intensity scale (log for typical lamps),
+      // unless a settings import is in progress: its saved view wins
+      const shown = firstGood && selectedKey === firstGood.key && !state.settingsImport ? firstGood.dataset : null;
       set({
         ...state,
         entries: [...state.entries, ...added],
-        selectedKey: state.selectedKey ?? firstGood?.key ?? null,
+        selectedKey,
+        view: shown?.kind === 'intensity' ? { ...state.view, scale: autoScale(valueRange(shown.values)) } : state.view,
       });
       return added;
     },

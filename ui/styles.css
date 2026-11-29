@@ -13,6 +13,10 @@
   --warn-bg: var(--cds-warn-bg);
   --info-bg: var(--cds-info-bg);
   --err: var(--cds-bad);
+  /* Photometric plot screen (as in HSPRevaluate): dark in both themes */
+  --screen: #0d151d;
+  --screen-ink: #c7d4de;
+  --screen-dim: #8494a1;
 }
 body { min-height: 100vh; display: flex; flex-direction: column; }
 body > .wrap { width: 100%; }
@@ -77,9 +81,15 @@ p { margin: 4px 0; }
 .levels-input { min-width: 220px; flex: 1; font-family: var(--font-mono); }
 .levels-msg { display: block; font-size: 12px; color: var(--warn); min-height: 1em; }
 .view-caption { font-size: 12px; color: var(--cds-text-helper); }
-.main-plot { width: 100%; height: 540px; }
-@media (max-width: 900px) { .main-plot { height: 380px; } }
-.below-plot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
+.screen { background: var(--screen); color: var(--screen-ink); margin-top: 8px; }
+.main-plot { width: 100%; cursor: crosshair; }
+.below-plot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 16px; padding: 8px 14px; border-top: 1px solid rgba(255, 255, 255, .07); }
+.screen .readout { color: var(--screen-ink); flex-basis: 100%; }
+.band-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-family: var(--font-mono); font-size: 12px; color: var(--screen-dim); }
+.band-legend i { display: inline-block; width: 12px; height: 9px; margin-right: 5px; vertical-align: -1px; }
+.screen .plot-legend { color: var(--screen-dim); }
+.screen .leg-cov::before { border-top-color: var(--screen-dim); }
+.screen .view-notice { color: var(--screen-dim); padding: 0 14px 10px; margin: 0; }
 .readout, .probe-out { font-family: var(--font-mono); font-size: 12.5px; font-variant-numeric: tabular-nums; min-height: 1.3em; }
 .plot-legend { display: flex; gap: 6px 16px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
 .leg::before { content: ''; display: inline-block; width: 22px; height: 0; margin-right: 6px; vertical-align: middle; }

@@ -12,20 +12,39 @@ const rgb = (hex: string): [number, number, number] => [
   parseInt(hex.slice(5, 7), 16),
 ];
 
-/** Colour at t in [0, 1]. */
-export function viridis(t: number): string {
+/** Colour at t in [0, 1] on a list of (position, hex) stops. */
+function interp(stops: Array<[number, string]>, t: number): string {
   const x = Math.min(1, Math.max(0, t));
-  for (let i = 1; i < VIRIDIS.length; i++) {
-    const [t1, c1] = VIRIDIS[i]!;
+  for (let i = 1; i < stops.length; i++) {
+    const [t1, c1] = stops[i]!;
     if (x <= t1) {
-      const [t0, c0] = VIRIDIS[i - 1]!;
+      const [t0, c0] = stops[i - 1]!;
       const f = (x - t0) / (t1 - t0);
       const a = rgb(c0);
       const b = rgb(c1);
       return `rgb(${a.map((v, k) => Math.round(v + f * (b[k]! - v))).join(',')})`;
     }
   }
-  return VIRIDIS[VIRIDIS.length - 1]![1];
+  return stops[stops.length - 1]![1];
+}
+
+/** Colour at t in [0, 1]. */
+export const viridis = (t: number): string => interp(VIRIDIS, t);
+
+/** Photometric ramp shared with HSPRevaluate (navy → teal → green → yellow → red), also a continuous Plotly colorscale. */
+export const SCREEN_RAMP: Array<[number, string]> = ['#1b2a3d', '#23476b', '#2f6f8f', '#3f9a8c', '#8dbb5a', '#e0c23a', '#f39a2b', '#ff5f3a'].map(
+  (c, i, a) => [i / (a.length - 1), c],
+);
+
+/** n colours spread over the screen ramp (n ≥ 1): one per band, darkest first. */
+export function bandColors(n: number): string[] {
+  return Array.from({ length: n }, (_, i) => interp(SCREEN_RAMP, n > 1 ? i / (n - 1) : 1));
+}
+
+/** Stepped Plotly colorscale for integer band indices 0…colors.length − 1 (use zmin −0.5, zmax n − 0.5). */
+export function bandScale(colors: string[]): Array<[number, string]> {
+  const n = colors.length;
+  return colors.flatMap((c, i) => [[i / n, c], [(i + 1) / n, c]] as Array<[number, string]>);
 }
 
 /** Viridis restricted to [0, end] as a Plotly colorscale (end < 1 avoids pale yellow lines on white). */

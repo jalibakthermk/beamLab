@@ -2,7 +2,7 @@ import { messageText, toUserMessage } from '../core/messages';
 import Plotly, { type PlotlyHTMLElement } from './plotly';
 import type { AppState, Store } from './state/store';
 import type { PhotometricDataset } from '../core/model/dataset';
-import { displayGrid, type DisplayGrid } from '../core/analysis/display';
+import { displayGrid, litExtent, type AngleBox, type DisplayGrid } from '../core/analysis/display';
 import { contourLines, toLineXY } from '../core/analysis/contours';
 import {
   decadeTicks,
@@ -23,7 +23,7 @@ import { currentEvaluation } from './evaluate';
 import { geometryOutline, nearestElement } from '../core/regs/engine';
 import { el } from './dom';
 import { baseName, fmtCd, fmtDeg, fmtValue, unitFor, type Kind } from './format';
-import { DIVERGING, PLOT_FONT, maskScale, NEGATIVE_LINE, POSITIVE_LINE, viridis, viridisScale } from './colors';
+import { bandColors, bandScale, DIVERGING, maskScale, NEGATIVE_LINE, PLOT_FONT, POSITIVE_LINE, SCREEN_RAMP } from './colors';
 
 const OVERLAY_COLOR = '#ff2d87';
 const MARKER_COLOR = '#e8590c';
@@ -46,6 +46,65 @@ function levelLines(g: DisplayGrid, level: number) {
   let xy = per.get(level);
   if (!xy) per.set(level, (xy = toLineXY(contourLines(g.h, g.v, g.z, level))));
   return xy;
+}
+
+// Filled isocandela bands (as in HSPRevaluate): the dataset resampled on a fine grid over its coverage,
+// each cell holding the number of levels it reaches. Cached per dataset and level set (display only).
+const BAND_CELLS = 420;
+interface BandGrid { h: number[]; v: number[]; z: (number | null)[][] }
+const bandCache = new WeakMap<PhotometricDataset, Map<string, BandGrid>>();
+function bandGrid(ds: PhotometricDataset, levels: number[], c: AngleBox): BandGrid {
+  let per = bandCache.get(ds);
+  if (!per) bandCache.set(ds, (per = new Map()));
+  const key = `${levels.join(',')}|${c.hMin},${c.hMax},${c.vMin},${c.vMax}`;
+  let g = per.get(key);
+  if (g) return g;
+  const hs = c.hMax - c.hMin, vs = c.vMax - c.vMin;
+  const nh = Math.max(200, Math.round(hs >= vs ? BAND_CELLS : (BAND_CELLS * hs) / vs));
+  const nv = Math.max(200, Math.round(vs >= hs ? BAND_CELLS : (BAND_CELLS * vs) / hs)); // ≥ 200: V is often stretched
+  const h = Array.from({ length: nh }, (_, i) => c.hMin + (i * hs) / (nh - 1));
+  const v = Array.from({ length: nv }, (_, j) => c.vMin + (j * vs) / (nv - 1));
+  const z = v.map((vv) =>
+    h.map((hh) => {
+      const x = sample(ds, hh, vv);
+      if (!Number.isFinite(x)) return null;
+      let k = 0;
+      while (k < levels.length && x >= levels[k]!) k++;
+      return k;
+    }),
+  );
+  if (per.size >= 4) per.clear(); // coverage + framed layer, for two level sets (e.g. Linear and Log)
+  per.set(key, (g = { h, v, z }));
+  return g;
+}
+
+// Initial framing: where the light is (intensity), else the full coverage. Cached per dataset.
+const frameCache = new WeakMap<PhotometricDataset, AngleBox>();
+function frameOf(ds: PhotometricDataset): AngleBox {
+  let f = frameCache.get(ds);
+  if (!f) {
+    const c = ds.coverage;
+    const lit = ds.kind === 'intensity' ? litExtent(ds) : null;
+    const same = !lit || (lit.hMin === c.hMin && lit.hMax === c.hMax && lit.vMin === c.vMin && lit.vMax === c.vMax);
+    frameCache.set(ds, (f = same ? c : lit));
+  }
+  return f;
+}
+
+/** Angle ticks over [lo, hi] labelled L/R (H) or U/D (V), at a step suited to the framed span. */
+function angleTicks(lo: number, hi: number, span: number, neg: string, pos: string) {
+  const step = span > 150 ? 30 : span > 70 ? 10 : span > 30 ? 5 : span > 12 ? 2 : 1;
+  const tickvals: number[] = [];
+  for (let t = Math.ceil(lo / step) * step; t <= hi + 1e-9; t += step) tickvals.push(t);
+  const ticktext = tickvals.map((t) => (t === 0 ? '0°' : `${Math.abs(t)}°${t < 0 ? neg : pos}`));
+  return { tickmode: 'array', tickvals, ticktext };
+}
+
+/** Colours of the dark plot screen (styles.css: --screen*), the same in both themes. */
+function screenColors() {
+  const cs = getComputedStyle(document.documentElement);
+  const v = (n: string, d: string) => cs.getPropertyValue(n).trim() || d;
+  return { bg: v('--screen', '#0d151d'), ink: v('--screen-ink', '#c7d4de'), dim: v('--screen-dim', '#8494a1'), grid: 'rgba(255,255,255,0.08)', axis: 'rgba(255,255,255,0.55)', mono: v('--font-mono', 'monospace') };
 }
 
 function themeColors() {
@@ -95,7 +154,7 @@ interface Shown {
 export function createViewer(root: HTMLElement, store: Store): Viewer {
   // ── Static skeleton ─────────────────────────────────────────────────
   const modeSel = el('select', { attrs: { 'aria-label': 'View' } }, [
-    el('option', { text: 'Isocandela contours', attrs: { value: 'contour' } }),
+    el('option', { text: 'Isocandela bands', attrs: { value: 'contour' } }),
     el('option', { text: 'False-colour map', attrs: { value: 'heatmap' } }),
   ]);
   const scaleSel = el('select', { attrs: { 'aria-label': 'Intensity scale' } }, [
@@ -120,6 +179,7 @@ export function createViewer(root: HTMLElement, store: Store): Viewer {
   const plot = el('div', { class: 'main-plot' }) as unknown as PlotlyHTMLElement;
   const readout = el('div', { class: 'readout', attrs: { 'aria-live': 'off' } });
   const legend = el('div', { class: 'plot-legend' });
+  const bandLegend = el('div', { class: 'band-legend' });
   const notice = el('div', { class: 'view-notice' });
   const secH = el('div', { class: 'section-plot' }) as unknown as PlotlyHTMLElement;
   const secV = el('div', { class: 'section-plot' }) as unknown as PlotlyHTMLElement;
@@ -133,9 +193,7 @@ export function createViewer(root: HTMLElement, store: Store): Viewer {
     el('div', { class: 'toolbar' }, [modeSel, scaleSel, levelsSel, levelsInput, fitBtn, resetBtn, pngBtn, diffBtn]),
     levelsMsg,
     el('p', { class: 'view-caption', text: 'As seen from the lamp, looking forward: H positive to the right, V positive up.' }),
-    plot,
-    el('div', { class: 'below-plot' }, [readout, legend]),
-    notice,
+    el('div', { class: 'screen' }, [plot, el('div', { class: 'below-plot' }, [readout, bandLegend, legend]), notice]),
     el('h3', { text: 'Cross-sections' }),
     secHint,
     el('div', { class: 'sections' }, [secH, secV]),
@@ -164,7 +222,9 @@ export function createViewer(root: HTMLElement, store: Store): Viewer {
     void Plotly.relayout(plot, { 'xaxis.range': [c.hMin, c.hMax], 'yaxis.range': [c.vMin, c.vMax] });
   });
   resetBtn.addEventListener('click', () => {
-    void Plotly.relayout(plot, { 'xaxis.autorange': true, 'yaxis.autorange': true });
+    if (!current) return;
+    const f = frameOf(current.ds);
+    void Plotly.relayout(plot, { 'xaxis.range': [f.hMin, f.hMax], 'yaxis.range': [f.vMin, f.vMax] });
   });
   pngBtn.addEventListener('click', () => {
     if (!current) return;
@@ -192,10 +252,11 @@ export function createViewer(root: HTMLElement, store: Store): Viewer {
   // ── Read-out (full-resolution sample(), not the plot's interpolation) ─
   const showReadout = (p: { h: number; v: number } | null) => {
     if (!current || !p) {
-      readout.textContent = 'Move the pointer over the view for H, V and the value there.';
+      readout.textContent = 'Hover the plot to read values. Click to set a cross-section; drag to zoom.';
       return;
     }
-    let text = `H ${fmtDeg(p.h)}   V ${fmtDeg(p.v)}   ${fmtValue(current.kind, sample(current.ds, p.h, p.v))}`;
+    const lr = (x: number, n: string, q: string) => (Math.abs(x) < 0.05 ? '0.0°' : `${Math.abs(x).toFixed(1)}°${x < 0 ? n : q}`);
+    let text = `${fmtValue(current.kind, sample(current.ds, p.h, p.v))} at ${lr(p.h, 'L', 'R')}, ${lr(p.v, 'D', 'U')}`;
     if (current.ov) text += `   overlay ${fmtValue(current.ov.kind as Kind, sample(current.ov, p.h, p.v))}`;
     readout.textContent = text;
   };
@@ -288,7 +349,9 @@ export function createViewer(root: HTMLElement, store: Store): Viewer {
       const ov = ovCandidate && ovCandidate.kind === ds.kind && ovCandidate !== ds ? ovCandidate : null;
       current = { ds, kind, name: ds.name, ov, ovName: ovLabel, isPreview: !!previewDs };
       const view = state.view;
-      const c = themeColors();
+      const sc = screenColors();
+      // Main plot sits on the dark screen: ink colours instead of page text colours
+      const c = { ...themeColors(), fg: sc.ink, muted: sc.dim, grid: sc.grid };
 
       // Preview banner
       previewBar.hidden = !previewDs;
@@ -360,7 +423,7 @@ export function createViewer(root: HTMLElement, store: Store): Viewer {
       } else if (view.mode === 'heatmap') {
         zmax = dg.zmax;
         zmin = scale === 'log' ? Math.max(dg.zmin, zmax - 5) : Math.min(0, dg.zmin);
-        colorscale = 'Viridis';
+        colorscale = SCREEN_RAMP;
         if (scale === 'log') {
           const ticks = decadeTicks(10 ** zmin, 10 ** zmax);
           colorbar['tickvals'] = ticks.map(Math.log10);
@@ -369,8 +432,26 @@ export function createViewer(root: HTMLElement, store: Store): Viewer {
       } else {
         zmin = lv.length ? lv[0]! : 0;
         zmax = lv.length > 1 ? lv[lv.length - 1]! : zmin + 1;
-        colorscale = viridisScale(0.85);
+        colorscale = SCREEN_RAMP;
       }
+      const bands = kind === 'intensity' && view.mode === 'contour' && levels.length > 0;
+      const bandCols = bands ? bandColors(levels.length + 1) : [];
+      if (bands) {
+        // Whole coverage, plus a sharper layer over the framed (lit) area on top
+        const fr = frameOf(ds);
+        const boxes = fr === ds.coverage ? [ds.coverage] : [ds.coverage, fr];
+        for (const box of boxes) {
+          const bg = bandGrid(ds, levels, box);
+          data.push({
+            type: 'heatmap', x: bg.h, y: bg.v, z: bg.z, colorscale: bandScale(bandCols), zmin: -0.5, zmax: levels.length + 0.5,
+            zauto: false, zsmooth: false, hoverinfo: 'skip', showscale: false, name: ds.name,
+          });
+        }
+      }
+      bandLegend.hidden = !bands;
+      bandLegend.replaceChildren(
+        ...levels.map((l, i) => el('span', {}, [el('i', { attrs: { style: `background:${bandCols[i + 1]}` } }), `≥${fmtCd(l)} cd`])),
+      );
 
       const heat = view.mode === 'heatmap' || kind === 'mask';
       if (heat) {
@@ -392,11 +473,12 @@ export function createViewer(root: HTMLElement, store: Store): Viewer {
           } else if (kind === 'mask') {
             color = c.fg;
           } else {
-            color = viridis((lv.length > 1 ? (l - zmin) / (zmax - zmin) : 1) * 0.85);
+            color = 'rgba(0,0,0,0.35)';
+            width = 0.8;
           }
           data.push({ type: 'scatter', mode: 'lines', x, y, line: { color, width }, hoverinfo: 'skip', showlegend: false, name: fmtValue(kind, levels[i]!) });
         });
-        if (lv.length && kind !== 'mask') {
+        if (lv.length && kind !== 'mask' && !bands) {
           const cb = { ...colorbar };
           if (kind === 'intensity') {
             cb['tickvals'] = lv;
@@ -482,23 +564,41 @@ export function createViewer(root: HTMLElement, store: Store): Viewer {
       });
 
       const m = view.marker;
+      const fr = frameOf(ds);
+      // 1° H = 1° V, except for wide, flat beams (low beams): stretch V so the frame is at most ~2.2 : 1, like an aiming screen
+      const frH = fr.hMax - fr.hMin || 1, frV = fr.vMax - fr.vMin || 1;
+      const vStretch = Math.max(1, frH / frV / 2.2);
       const layout = {
         uirevision: previewDs ? `preview:${entry?.key ?? ''}` : (entry?.key ?? ''),
-        margin: { l: 60, r: 20, t: 10, b: 50 },
-        paper_bgcolor: 'rgba(0,0,0,0)',
-        plot_bgcolor: 'rgba(0,0,0,0)',
-        font: { color: c.fg, size: 12, family: PLOT_FONT },
+        margin: { l: 56, r: 16, t: 12, b: 44 },
+        // Height follows the data's aspect (1° H = 1° V) so wide, flat beams don't leave empty screen
+        height: Math.round(Math.min(560, Math.max(300, ((plot.clientWidth || 800) - 72) * ((frV * vStretch) / frH) + 56))),
+        paper_bgcolor: sc.bg,
+        plot_bgcolor: sc.bg,
+        font: { color: sc.ink, size: 12, family: PLOT_FONT },
         showlegend: false,
         hovermode: false,
         dragmode: 'zoom',
-        xaxis: { title: { text: 'H (°)  → right' }, gridcolor: c.grid, zerolinecolor: c.muted, constrain: 'domain' },
-        yaxis: { title: { text: 'V (°)  ↑ up' }, gridcolor: c.grid, zerolinecolor: c.muted, scaleanchor: 'x', scaleratio: 1, constrain: 'domain' },
-        shapes: m
-          ? [
-              { type: 'line', xref: 'x', yref: 'paper', x0: m.h, x1: m.h, y0: 0, y1: 1, line: { color: MARKER_COLOR, width: 1 } },
-              { type: 'line', xref: 'paper', yref: 'y', x0: 0, x1: 1, y0: m.v, y1: m.v, line: { color: MARKER_COLOR, width: 1 } },
-            ]
-          : [],
+        xaxis: {
+          title: { text: 'H' }, range: [fr.hMin, fr.hMax], ...angleTicks(cov.hMin, cov.hMax, fr.hMax - fr.hMin, 'L', 'R'), tickfont: { family: sc.mono, size: 11 },
+          gridcolor: sc.grid, zeroline: false, showline: false, constrain: 'domain',
+        },
+        yaxis: {
+          title: { text: 'V' }, range: [fr.vMin, fr.vMax], ...angleTicks(cov.vMin, cov.vMax, fr.vMax - fr.vMin, 'D', 'U'), tickfont: { family: sc.mono, size: 11 },
+          gridcolor: sc.grid, zeroline: false, showline: false, scaleanchor: 'x', scaleratio: vStretch, constrain: 'domain',
+        },
+        shapes: [
+          // H-V axes, dashed, as in HSPRevaluate
+          // Lines span the data coverage, so they stay inside the plot when the aspect lock shrinks it
+          { type: 'line', x0: 0, x1: 0, y0: cov.vMin, y1: cov.vMax, layer: 'above', line: { color: sc.axis, width: 1, dash: 'dash' } },
+          { type: 'line', x0: cov.hMin, x1: cov.hMax, y0: 0, y1: 0, layer: 'above', line: { color: sc.axis, width: 1, dash: 'dash' } },
+          ...(m
+            ? [
+                { type: 'line', x0: m.h, x1: m.h, y0: cov.vMin, y1: cov.vMax, layer: 'above', line: { color: MARKER_COLOR, width: 1.2 } },
+                { type: 'line', x0: cov.hMin, x1: cov.hMax, y0: m.v, y1: m.v, layer: 'above', line: { color: MARKER_COLOR, width: 1.2 } },
+              ]
+            : []),
+        ],
       };
       void Plotly.react(plot, data, layout, {
         responsive: true,
@@ -524,7 +624,7 @@ export function createViewer(root: HTMLElement, store: Store): Viewer {
           `Display downsampled for speed: drawing ${every(dg.stride.h)} H and ${every(dg.stride.v)} V grid line${og?.downsampled ? ' (overlay downsampled too)' : ''}. Read-out, sections and exports use the full data.`,
         );
       }
-      if (kind === 'intensity' && scale === 'log' && dg.floor !== null) notes.push(`Log scale: values ≤ 0 are drawn at ${fmtCd(dg.floor)} cd (display only).`);
+      if (kind === 'intensity' && scale === 'log' && dg.floor !== null) notes.push(`Log scale: values ≤ 0 are drawn at ${dg.floor.toPrecision(2)} cd (display only).`);
       if (kind === 'difference') notes.push('Red: first dataset higher; blue: lower. The heavy line is zero.');
       if (kind === 'ratio') notes.push('Log colour scale centred on 1: red above 1, blue below. The heavy line is 1.');
       const article = (k: string) => (/^[aeiou]/.test(k) ? `an ${k}` : `a ${k}`);

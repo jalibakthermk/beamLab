@@ -2,6 +2,33 @@
 
 All notable changes to beamLab. Versions follow semantic versioning.
 
+## 1.6.0 — 2026-11-29
+
+Interface on beamKit and an isocandela view in the style of HSPRevaluate.
+
+### Added
+- **beamKit theme:** the shared design framework from the portfolio site (IBM Plex type, square corners, navy shell bar), with:
+  - a light/dark switch, remembered across all tools;
+  - a title band, a footer with the engineering-estimates disclaimer and a favicon.
+- **Isocandela bands:** filled colour bands replace the thin contour lines, using the HSPRevaluate ramp (navy → teal → green → yellow → red) on a dark plot screen in both themes. Other parts of the view:
+  - `≥ level` legend chips;
+  - dashed H-V axes and ticks labelled °L/°R and °U/°D;
+  - a readout such as "4,946 cd at 20.0°R, 4.0°U".
+- **Automatic framing on open:**
+  - the view zooms to where the light is (≥ 1 % of the peak);
+  - V is stretched for wide, flat beams, like an aiming screen;
+  - Reset view returns to this frame, and Fit to coverage still shows the whole file.
+- **Automatic scale on open:** Log when the file spans two decades or more (typical lamps), else Linear. A settings import in progress keeps its saved scale.
+
+### Changed
+- The false-colour map uses the same ramp.
+- Plots use IBM Plex and redraw when the theme changes.
+- The log-scale floor note shows a short number (e.g. 1.1e-16 cd).
+
+### Fixed
+- Settings import: a cut-off step or H step ≤ 0 falls back to the default instead of making the cut-off scan loop forever.
+- Report: the road section is included only when the stored road result belongs to the current road inputs.
+
 ## 1.0.0 — 2026-11-14
 
 First release: Phase 8 (report and polish) on top of Phases 0–7.
