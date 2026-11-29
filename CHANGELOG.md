@@ -2,6 +2,20 @@
 
 All notable changes to beamLab. Versions follow semantic versioning.
 
+## 1.7.0 — 2026-11-29
+
+### Changed
+- **Layout:** the task panel (Info, Evaluate, Road, Manipulate, Cut-off) moved from the right column to below the viewer. The workspace stays on the left. On narrow screens the order is viewer, task panel, workspace.
+- **Evaluate:** two lists instead of one long list:
+  - first choose the lamp function (passing beam, stop lamp, direction indicator, …), shown with the number of regulations;
+  - then choose a regulation for that function.
+
+  A function with a single regulation selects it directly. The function comes from the regulation id (`core/regs/functions.ts`), and unknown ids, such as files you load, are listed under "Other".
+
+### Fixed
+- **Main plot overlap:** on some re-renders (changing tab or regulation) the plot box collapsed to 0 px and the plot covered the panel below it. Introduced in 1.6.0.
+- **Field labels:** labels in the task panel were centred because of a beamKit style; they are left-aligned again.
+
 ## 1.6.0 — 2026-11-29
 
 Interface on beamKit and an isocandela view in the style of HSPRevaluate.

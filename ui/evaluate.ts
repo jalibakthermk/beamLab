@@ -2,6 +2,7 @@ import { busy } from './busy';
 import { messageText, toUserMessage } from '../core/messages';
 import type { AppState, Store } from './state/store';
 import type { PhotometricDataset } from '../core/model/dataset';
+import { functionOrder, lampFunction } from '../core/regs/functions';
 import { AIM_MODES, parseRegulation, type AimMode, type Regulation } from '../core/regs/schema';
 import { evaluateWithAim, type AimedEvaluation } from '../core/regs/reaim';
 import { resultsToCsv, type ElementResult, type RegulationResult } from '../core/regs/engine';
@@ -34,6 +35,8 @@ for (const [file, obj] of Object.entries(bundled)) {
 /** Regulation files loaded with the file picker in this session (memory only). */
 const loaded: RegEntry[] = [];
 let loadMessage = '';
+/** Function chosen in the first list (UI only; follows the selected regulation when there is one). */
+let chosenFunction = '';
 
 export function regulations(): RegEntry[] {
   return [...BUNDLED, ...loaded];
@@ -143,14 +146,39 @@ export function renderEvaluate(root: HTMLElement, state: AppState, store: Store)
   }
 
   const entry = regs.find((r) => r.key === s.regId) ?? null;
-  const regSelect = el('select', { attrs: { 'aria-label': 'Regulation' } }, [
-    el('option', { text: 'Choose a regulation…', attrs: { value: '' } }),
-    ...regs.map((r) => el('option', { text: `${r.reg.title}${r.reg.verified ? '' : ' [unverified]'}`, attrs: { value: r.key } })),
+  // Two lists: lamp function first, then the regulations for that function
+  if (entry) chosenFunction = lampFunction(entry.reg.id);
+  const fnOf = (r: RegEntry) => lampFunction(r.reg.id);
+  const fns = functionOrder(regs.map(fnOf));
+  const fnSelect = el('select', { attrs: { 'aria-label': 'Function' } }, [
+    el('option', { text: 'Choose a function…', attrs: { value: '' } }),
+    ...fns.map((f) => el('option', { text: `${f} (${regs.filter((r) => fnOf(r) === f).length})`, attrs: { value: f } })),
   ]);
+  fnSelect.value = fns.includes(chosenFunction) ? chosenFunction : '';
+  fnSelect.addEventListener('change', () => {
+    chosenFunction = fnSelect.value;
+    const only = regs.filter((r) => fnOf(r) === chosenFunction);
+    store.setEvaluate({ regId: only.length === 1 ? only[0]!.key : null, selected: null }); // one choice: take it
+  });
+  const fnRegs = regs.filter((r) => fnOf(r) === fnSelect.value);
+  const regSelect = el('select', { attrs: { 'aria-label': 'Regulation' } }, [
+    el('option', { text: fnSelect.value ? 'Choose a regulation…' : 'Choose a function first', attrs: { value: '' } }),
+    // The title without its "UN R148 Rev.0 Amend.5: " prefix, which the source line below repeats
+    ...fnRegs.map((r) => el('option', { text: `${r.reg.title.replace(/^[^:]*:\s*/, '')}${r.reg.verified ? '' : ' [unverified]'}`, attrs: { value: r.key, title: r.reg.title } })),
+  ]);
+  regSelect.disabled = !fnSelect.value;
   regSelect.value = entry?.key ?? '';
   regSelect.addEventListener('change', () => store.setEvaluate({ regId: regSelect.value || null, selected: null }));
 
-  const parts: Array<HTMLElement | null> = [el('label', { class: 'field' }, [el('span', { text: 'Regulation' }), regSelect]), invalidList, loadRow];
+  const parts: Array<HTMLElement | null> = [
+    el('div', { class: 'field-row' }, [
+      el('label', { class: 'field' }, [el('span', { text: 'Function' }), fnSelect]),
+      el('label', { class: 'field' }, [el('span', { text: 'Regulation' }), regSelect]),
+    ]),
+    entry ? el('p', { class: 'muted small', text: entry.reg.title }) : null,
+    invalidList,
+    loadRow,
+  ];
   if (!entry) {
     root.replaceChildren(...parts.filter((n): n is HTMLElement => n !== null));
     return;

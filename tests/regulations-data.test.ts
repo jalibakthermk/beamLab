@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { functionOrder, lampFunction, OTHER_FUNCTION } from '../core/regs/functions';
 import { parseRegulation, type Regulation } from '../core/regs/schema';
 import { evaluateRegulation } from '../core/regs/engine';
 import { parseIes } from '../core/io/ies';
@@ -52,5 +53,18 @@ describe('data/regulations (migrated from import/: UN R148 Rev.0 Amend.5, UN R14
       const res = evaluateRegulation(ds, r);
       expect(res.elements.length).toBe(r.elements.length);
     }
+  });
+});
+
+describe('lamp function of each regulation (Evaluate tab grouping)', () => {
+  it('every bundled regulation has a named function, never "Other"', () => {
+    for (const [file, reg] of regs) expect(lampFunction(reg.id), file).not.toBe(OTHER_FUNCTION);
+  });
+  it('maps ids by function; stop does not catch other names; unknown ids are Other', () => {
+    expect(lampFunction('UNR148-R0A5-stop-S1')).toBe('Stop lamp');
+    expect(lampFunction('UNR148-R0A5-rear-fog-F1')).toBe('Rear fog lamp');
+    expect(lampFunction('UNR149-R0A6-classC-passing-beam')).toBe('Passing beam');
+    expect(lampFunction('MY-custom-file')).toBe(OTHER_FUNCTION);
+    expect(functionOrder(['Other', 'Stop lamp', 'Passing beam'])).toEqual(['Passing beam', 'Stop lamp', 'Other']);
   });
 });

@@ -568,11 +568,14 @@ export function createViewer(root: HTMLElement, store: Store): Viewer {
       // 1° H = 1° V, except for wide, flat beams (low beams): stretch V so the frame is at most ~2.2 : 1, like an aiming screen
       const frH = fr.hMax - fr.hMin || 1, frV = fr.vMax - fr.vMin || 1;
       const vStretch = Math.max(1, frH / frV / 2.2);
+      // Height follows the framed aspect, so wide, flat beams don't leave empty screen. Set on the element too:
+      // with only layout.height, the container can collapse to 0 px on a re-render and the plot spills over the panel below.
+      const plotH = Math.round(Math.min(560, Math.max(300, ((plot.clientWidth || 800) - 72) * ((frV * vStretch) / frH) + 56)));
+      plot.style.height = `${plotH}px`;
       const layout = {
         uirevision: previewDs ? `preview:${entry?.key ?? ''}` : (entry?.key ?? ''),
         margin: { l: 56, r: 16, t: 12, b: 44 },
-        // Height follows the data's aspect (1° H = 1° V) so wide, flat beams don't leave empty screen
-        height: Math.round(Math.min(560, Math.max(300, ((plot.clientWidth || 800) - 72) * ((frV * vStretch) / frH) + 56))),
+        height: plotH,
         paper_bgcolor: sc.bg,
         plot_bgcolor: sc.bg,
         font: { color: sc.ink, size: 12, family: PLOT_FONT },
