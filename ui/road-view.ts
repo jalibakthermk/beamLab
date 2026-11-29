@@ -1,7 +1,7 @@
 import Plotly from './plotly';
 import type { AppState, Store } from './state/store';
 import { el } from './dom';
-import { viridisScale } from './colors';
+import { PLOT_FONT, viridisScale } from './colors';
 import { contourLines, toLineXY } from '../core/analysis/contours';
 import { decadeTicks } from '../core/analysis/levels';
 import { makeEvaluator } from '../core/road/illuminance';
@@ -156,7 +156,7 @@ export function createRoadView(root: HTMLElement, store: Store) {
         margin: { l: 56, r: 10, t: 10, b: 44 },
         paper_bgcolor: 'rgba(0,0,0,0)',
         plot_bgcolor: 'rgba(0,0,0,0)',
-        font: { color: c.fg, size: 12 },
+        font: { color: c.fg, size: 12, family: PLOT_FONT },
         showlegend: false,
         xaxis: { title: { text: 'x forward (m)' }, range: [xLo, xHi], gridcolor: c.grid, zeroline: false },
         yaxis: {

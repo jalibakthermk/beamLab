@@ -16,6 +16,7 @@ import {
 import { aimToCutoff, cutoffVFromPercentDown, percentDownFromV } from '../core/ops/aim';
 import { el } from './dom';
 import { fmtDeg, fmtDegFixed, fmtPct as pct, fmtSig } from './format';
+import { PLOT_FONT } from './colors';
 
 // ── Presets (data/presets/cutoff/*.json, schema excluded) ────────────────
 const presetFiles = import.meta.glob<unknown>('../data/presets/cutoff/*.json', { import: 'default', eager: true });
@@ -191,7 +192,7 @@ function scanFigure(main: CutoffAnalysis, other: CutoffAnalysis | null, otherLab
       margin: { l: 50, r: 45, t: 10, b: 40 },
       paper_bgcolor: 'rgba(0,0,0,0)',
       plot_bgcolor: 'rgba(0,0,0,0)',
-      font: { color: fg, size: 10 },
+      font: { color: fg, size: 10, family: PLOT_FONT },
       showlegend: true,
       legend: { orientation: 'h', y: -0.25, font: { size: 9 } },
       xaxis: { title: { text: 'V (°)' }, gridcolor: grid },

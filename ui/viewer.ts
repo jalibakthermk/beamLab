@@ -23,7 +23,7 @@ import { currentEvaluation } from './evaluate';
 import { geometryOutline, nearestElement } from '../core/regs/engine';
 import { el } from './dom';
 import { baseName, fmtCd, fmtDeg, fmtValue, unitFor, type Kind } from './format';
-import { DIVERGING, maskScale, NEGATIVE_LINE, POSITIVE_LINE, viridis, viridisScale } from './colors';
+import { DIVERGING, PLOT_FONT, maskScale, NEGATIVE_LINE, POSITIVE_LINE, viridis, viridisScale } from './colors';
 
 const OVERLAY_COLOR = '#ff2d87';
 const MARKER_COLOR = '#e8590c';
@@ -120,7 +120,7 @@ export function createViewer(root: HTMLElement, store: Store): Viewer {
   const plot = el('div', { class: 'main-plot' }) as unknown as PlotlyHTMLElement;
   const readout = el('div', { class: 'readout', attrs: { 'aria-live': 'off' } });
   const legend = el('div', { class: 'plot-legend' });
-  const notice = el('div', { class: 'notice' });
+  const notice = el('div', { class: 'view-notice' });
   const secH = el('div', { class: 'section-plot' }) as unknown as PlotlyHTMLElement;
   const secV = el('div', { class: 'section-plot' }) as unknown as PlotlyHTMLElement;
   const secHint = el('p', { class: 'muted section-hint', text: 'Click the view to set a cross-section marker.' });
@@ -248,7 +248,7 @@ export function createViewer(root: HTMLElement, store: Store): Viewer {
         showlegend: false,
         paper_bgcolor: 'rgba(0,0,0,0)',
         plot_bgcolor: 'rgba(0,0,0,0)',
-        font: { color: c.fg, size: 11 },
+        font: { color: c.fg, size: 11, family: PLOT_FONT },
         xaxis: { title: { text: `${s.axis} (°)` }, gridcolor: c.grid, zeroline: false },
         yaxis: {
           title: { text: unit || kind },
@@ -487,7 +487,7 @@ export function createViewer(root: HTMLElement, store: Store): Viewer {
         margin: { l: 60, r: 20, t: 10, b: 50 },
         paper_bgcolor: 'rgba(0,0,0,0)',
         plot_bgcolor: 'rgba(0,0,0,0)',
-        font: { color: c.fg, size: 12 },
+        font: { color: c.fg, size: 12, family: PLOT_FONT },
         showlegend: false,
         hovermode: false,
         dragmode: 'zoom',

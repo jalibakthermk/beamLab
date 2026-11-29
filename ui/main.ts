@@ -43,6 +43,9 @@ const render = () => {
 };
 store.subscribe(render);
 render();
+// Charts read colours from CSS at draw time, so redraw when the beamKit theme changes (or fonts load).
+// beamKit is loaded from the portfolio site; the app still works if it is unavailable.
+(window as Window & { beamKit?: { theme: { onChange(fn: () => void): void } } }).beamKit?.theme.onChange(render);
 
 const report = createReportPage(store);
 const help = createHelp();

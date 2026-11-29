@@ -45,3 +45,6 @@ export const POSITIVE_LINE = '#b2182b';
 export function maskScale(accent: string): Array<[number, string]> {
   return [[0, '#bdbdb8'], [0.4999, '#bdbdb8'], [0.5, accent], [1, accent]];
 }
+
+/** beamKit chart font (IBM Plex Sans, loaded by beamkit.css). */
+export const PLOT_FONT = '"IBM Plex Sans", system-ui, sans-serif';

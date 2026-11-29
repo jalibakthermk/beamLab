@@ -4,38 +4,72 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>beamLab — IES Workbench</title>
+    <meta name="description" content="Open, evaluate and manipulate photometric IES (LM-63) files for automotive lamps, entirely in the browser." />
+    <meta name="theme-color" content="#0a0f2c" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <!-- beamKit design framework: https://github.com/jalibakthermk/jalibakthermk.github.io/tree/main/beamkit -->
+    <link rel="stylesheet" href="https://jalibakthermk.github.io/beamkit/beamkit.css" />
+    <script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+    <script src="https://jalibakthermk.github.io/beamkit/beamkit.js" defer></script>
   </head>
   <body>
-    <header class="app-header">
-      <div class="brand">
-        <h1>beamLab <small id="app-version"></small></h1>
-        <p>IES Workbench: open, evaluate and manipulate photometric IES files.</p>
+    <a class="skip" href="#viewer">Skip to viewer</a>
+
+    <div class="shell">
+      <div class="wrap">
+        <a class="shell-name" href="https://jalibakthermk.github.io/"><img src="/favicon.svg" alt="" width="24" height="24" /> beamLab <span class="crumb">· Jalib Akther</span></a>
+        <div class="shell-actions">
+          <a href="https://jalibakthermk.github.io/" title="All projects"><svg class="i"><use href="#icon-grid" /></svg> <span class="lbl">Projects</span></a>
+          <a href="https://github.com/jalibakthermk/beamLab" title="Source code"><svg class="i"><use href="#icon-github" /></svg> <span class="lbl">Code</span></a>
+          <button type="button" data-bk-theme aria-label="Toggle light and dark theme" title="Toggle light / dark">
+            <svg class="i sun"><use href="#icon-sun" /></svg><svg class="i moon"><use href="#icon-moon" /></svg>
+          </button>
+        </div>
       </div>
-      <nav class="header-actions" aria-label="Main actions">
-        <label class="btn primary file-btn">
-          Open IES files…
-          <input id="file-input" type="file" accept=".ies,.IES" multiple />
-        </label>
-        <button id="report-btn" class="btn" type="button">Report</button>
-        <button id="settings-export" class="btn" type="button">Export settings</button>
-        <label class="btn file-btn">
-          Import settings…
-          <input id="settings-input" type="file" accept=".json,application/json" />
-        </label>
-        <button id="help-btn" class="btn" type="button">Help</button>
-      </nav>
+    </div>
+
+    <header class="titleband">
+      <svg class="motif" viewBox="0 0 640 200" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+        <ellipse cx="420" cy="140" rx="210" ry="56" /><ellipse cx="420" cy="140" rx="150" ry="40" /><ellipse cx="420" cy="140" rx="92" ry="25" /><ellipse cx="420" cy="140" rx="44" ry="12" />
+        <path class="cut" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" d="M0 140H330L366 104H640" />
+      </svg>
+      <div class="wrap">
+        <p class="eyebrow">Headlamps · Photometry · IES LM-63</p>
+        <h1><b>beamLab</b> IES workbench <span class="ver" id="app-version"></span></h1>
+        <p class="sub">Open, evaluate and manipulate photometric IES files: isocandela views, regulation checks, road illuminance and cut-off analysis.</p>
+        <nav class="btn-row header-actions" aria-label="Main actions">
+          <label class="btn primary file-btn">
+            <svg class="i"><use href="#icon-upload" /></svg> Open IES files…
+            <input id="file-input" type="file" accept=".ies,.IES" multiple />
+          </label>
+          <button id="report-btn" class="btn" type="button"><svg class="i"><use href="#icon-report" /></svg> Report</button>
+          <button id="settings-export" class="btn" type="button"><svg class="i"><use href="#icon-download" /></svg> Export settings</button>
+          <label class="btn file-btn">
+            <svg class="i"><use href="#icon-settings" /></svg> Import settings…
+            <input id="settings-input" type="file" accept=".json,application/json" />
+          </label>
+          <button id="help-btn" class="btn ghost" type="button"><svg class="i"><use href="#icon-info" /></svg> Help</button>
+        </nav>
+        <span class="privacy"><svg class="i"><use href="#icon-lock" /></svg> Files are processed locally in your browser — nothing is uploaded.</span>
+      </div>
     </header>
-    <div id="settings-notice" class="settings-notice" role="status" hidden></div>
-    <main class="layout">
+
+    <div class="wrap"><div id="settings-notice" class="settings-notice notice info" role="status" hidden></div></div>
+    <main class="wrap layout">
       <aside id="workspace" class="panel" aria-label="Workspace"></aside>
-      <section id="viewer" class="panel viewer" aria-label="Viewer"></section>
+      <section id="viewer" class="panel viewer main" aria-label="Viewer"></section>
       <aside id="taskpanel" class="panel" aria-label="Task panel"></aside>
     </main>
-    <div id="drop-overlay" hidden><div>Drop IES files to load them</div></div>
-    <footer>
-      <p>© 2026 Jalib Akther. All rights reserved.</p>
-      <p>Files are processed locally in your browser. Nothing is uploaded.</p>
-    </footer>
+    <div id="drop-overlay" hidden><div><svg class="i lg"><use href="#icon-upload" /></svg> Drop IES files to load them</div></div>
+
+    <div class="wrap foot">
+      <footer class="bk">
+        <span>beamLab</span>
+        <span>© 2026 Jalib Akther. All rights reserved.</span>
+        <a href="https://jalibakthermk.github.io/">More lighting tools →</a>
+        <span class="disc">Results are engineering estimates; check them against measured data before relying on them. Not a type-approval document.</span>
+      </footer>
+    </div>
     <script type="module" src="/ui/main.ts"></script>
   </body>
 </html>
